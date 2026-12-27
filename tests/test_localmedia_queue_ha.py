@@ -18,10 +18,10 @@ from custom_components.playfi.sensor import (  # noqa: E402
     PairMediaFormatSensor,
 )
 from homeassistant.components.media_player import (  # noqa: E402
+    DATA_COMPONENT,
     MediaPlayerEntityFeature,
     MediaPlayerState,
 )
-from homeassistant.components.media_player.const import DATA_COMPONENT  # noqa: E402
 
 from .common import SOURCE, SPEAKER_A, SPEAKER_B  # noqa: E402
 from .test_integration import _broadcast, _player  # noqa: E402
