@@ -19,15 +19,36 @@ jobs:
         run: pytest -q
 
   homeassistant:
-    name: Home Assistant tests
+    name: Home Assistant tests (${{ matrix.ha }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - ha: "2025.8.0"
+            python: "3.13"
+            harness: "pytest-homeassistant-custom-component==0.13.269"
+          - ha: current
+            python: "3.14"
+            harness: "pytest-homeassistant-custom-component"
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.14"
+          python-version: ${{ matrix.python }}
       - name: Install test dependencies
-        run: pip install -r requirements_test_ha.txt
+        run: pip install -r requirements_test_ha.txt "${{ matrix.harness }}"
+      - name: Verify the declared minimum
+        if: matrix.ha != 'current'
+        run: |
+          python - <<'PYTHON'
+          import json
+          from importlib.metadata import version
+          from pathlib import Path
+
+          minimum = json.loads(Path("hacs.json").read_text())["homeassistant"]
+          assert version("homeassistant") == minimum, minimum
+          PYTHON
       - name: Run tests
         run: pytest -q
 

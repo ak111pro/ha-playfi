@@ -217,6 +217,16 @@ def build_resume() -> bytes:
     )
 
 
+def valid_seek_position(position: object) -> bool:
+    """Allow finite, non-negative seconds without coercing large ints to float."""
+    return (
+        isinstance(position, (int, float))
+        and not isinstance(position, bool)
+        and (not isinstance(position, float) or math.isfinite(position))
+        and position >= 0
+    )
+
+
 def build_seek(millisecondselapsed: int) -> bytes:
     if (
         isinstance(millisecondselapsed, bool)
@@ -1261,12 +1271,7 @@ class LocalMediaSender:
         return _SeekFrames(index, frame, number)
 
     async def _seek_to(self, position: float, *, resume_paused: bool = False) -> None:
-        if (
-            isinstance(position, bool)
-            or not isinstance(position, (int, float))
-            or (isinstance(position, float) and not math.isfinite(position))
-            or position < 0
-        ):
+        if not valid_seek_position(position):
             raise ValueError("seek position must be finite nonnegative seconds")
         async with self._seek_lock:
             self._check_connection()

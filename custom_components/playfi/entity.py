@@ -7,6 +7,7 @@ from collections.abc import Callable
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import callback
 from homeassistant.helpers.device_registry import DeviceInfo
+from homeassistant.helpers.entity import Entity
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
@@ -59,6 +60,37 @@ def _sw_version(device: PlayFiDevice) -> str | None:
     if cap and mcu:
         return f"{cap} (MCU {mcu})"
     return cap or (f"MCU {mcu}" if mcu else None)
+
+
+def pair_device_info(coordinator: PlayFiCoordinator, key: str) -> DeviceInfo:
+    """Group all entities for this pair under the same device."""
+    return DeviceInfo(
+        identifiers={(DOMAIN, key)},
+        name=coordinator.pair_name(key),
+        manufacturer="DTS Play-Fi",
+        model="Stereo pair",
+    )
+
+
+@callback
+def async_add_per_pair(
+    entry: ConfigEntry,
+    async_add_entities: AddConfigEntryEntitiesCallback,
+    *factories: Callable[[PlayFiCoordinator, str], Entity],
+) -> None:
+    """Register each pair once, including pairs discovered after setup."""
+    coordinator: PlayFiCoordinator = entry.runtime_data
+    added: set[str] = set()
+
+    @callback
+    def _add_new_pairs() -> None:
+        new = [key for key in coordinator.stereo_pairs if key not in added]
+        added.update(new)
+        if new:
+            async_add_entities(factory(coordinator, key) for key in new for factory in factories)
+
+    _add_new_pairs()
+    entry.async_on_unload(coordinator.async_add_listener(_add_new_pairs))
 
 
 @callback

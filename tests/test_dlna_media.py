@@ -170,3 +170,12 @@ async def test_dlna_download_owns_a_bounded_anonymous_file(
             await dlna_media.async_download_dlna(hass, track, Event())
     assert client.get.call_args.kwargs["allow_redirects"] is False
     assert list(tmp_path.iterdir()) == []
+
+
+async def test_dlna_browser_and_resolver_normalize_the_same_mime_type(dlna_source):
+    mime = " Audio/MPEG ; profile=example"
+    assert dlna_media.supported_dlna_audio(mime)
+    dlna_source.resolved.mime_type = mime
+    track = dlna_media.DlnaTrack(TRACK_ID, ENTITY_ID, " AUDIO/mpeg; charset=UTF-8")
+    resource = await dlna_media.async_resolve_dlna(dlna_source.hass, track)
+    assert resource.suffix == ".mp3"

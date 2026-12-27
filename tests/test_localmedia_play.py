@@ -509,6 +509,11 @@ async def test_change_local_zone_members_keeps_leader_track_and_queue(hass, tmp_
         assert coordinator.local_media_progress(SPEAKER_B).position == 25
         assert hass.states.get(pair_player).state == "playing"
 
+        with pytest.raises(HomeAssistantError, match="Stop local playback"):
+            await coordinator.async_leave_local_media_zone([SOURCE])
+        assert coordinator.local_media_tasks[SOURCE] is task
+        assert coordinator.local_media_queue(SPEAKER_B).length == 2
+
         # The paired-IP field can name the HA playback leader, too.
         coordinator.devices[SPEAKER_A].fields["paired"] = coordinator.devices[SOURCE].ip
         coordinator.async_set_updated_data(dict(coordinator.devices))

@@ -10,14 +10,13 @@ from homeassistant.components.number import (
 )
 from homeassistant.const import PERCENTAGE, EntityCategory, UnitOfTime
 from homeassistant.core import HomeAssistant, callback
-from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from . import PlayFiConfigEntry
 from .const import DOMAIN
 from .coordinator import PlayFiCoordinator
-from .entity import PlayFiEntity, async_add_per_device
+from .entity import PlayFiEntity, async_add_per_device, async_add_per_pair, pair_device_info
 
 
 async def async_setup_entry(
@@ -29,18 +28,8 @@ async def async_setup_entry(
     async_add_per_device(entry, async_add_entities, SyncDelay)
 
     # One volume per stereo pair (on the pair's own device), like PairSpeakersSensor.
+    async_add_per_pair(entry, async_add_entities, PairVolume)
     coordinator = entry.runtime_data
-    added: set[str] = set()
-
-    @callback
-    def _add_new_pairs() -> None:
-        new = [key for key in coordinator.stereo_pairs if key not in added]
-        added.update(new)
-        if new:
-            async_add_entities(PairVolume(coordinator, key) for key in new)
-
-    _add_new_pairs()
-    entry.async_on_unload(coordinator.async_add_listener(_add_new_pairs))
 
     # Zone share: one per single device / source and one per stereo pair (a pair's speakers
     # have none of their own; one is added when a speaker leaves its pair).
@@ -101,12 +90,7 @@ class PairVolume(CoordinatorEntity[PlayFiCoordinator], _VolumeNumber):
         super().__init__(coordinator)
         self._key = key
         self._attr_unique_id = f"{DOMAIN}-{key}-volume"
-        self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, key)},
-            name=coordinator.pair_name(key),
-            manufacturer="DTS Play-Fi",
-            model="Stereo pair",
-        )
+        self._attr_device_info = pair_device_info(coordinator, key)
 
     @property
     def available(self) -> bool:
@@ -195,12 +179,7 @@ class PairZoneShare(CoordinatorEntity[PlayFiCoordinator], _ZoneShare):
         super().__init__(coordinator)
         self._key = key
         self._attr_unique_id = f"{DOMAIN}-{key}-zone_share"
-        self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, key)},
-            name=coordinator.pair_name(key),
-            manufacturer="DTS Play-Fi",
-            model="Stereo pair",
-        )
+        self._attr_device_info = pair_device_info(coordinator, key)
 
     @property
     def available(self) -> bool:
