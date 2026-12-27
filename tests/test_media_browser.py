@@ -138,8 +138,11 @@ async def test_browse_dlna_lists_mislabeled_mp4_music_but_hides_video(hass, tmp_
             )
         ],
     )
+    # HA moved media item lookup into helper and made it async after 2025.8.
+    lookup = getattr(media_source, "helper", media_source)
+    item = media_source.MediaSourceItem.from_uri(hass, album.media_content_id, None)
     with (
-        patch.object(media_source.helper, "_async_get_media_source", return_value=object()),
+        patch.object(lookup, "_get_media_item", return_value=item),
         patch.object(media_source.MediaSourceItem, "async_browse", return_value=album),
     ):
         result = await _browse(hass, _player(hass, SPEAKER_A), album.media_content_id)
