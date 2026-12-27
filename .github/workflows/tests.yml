@@ -27,9 +27,13 @@ jobs:
           - ha: "2025.8.0"
             python: "3.13"
             harness: "pytest-homeassistant-custom-component==0.13.269"
-          - ha: current
+            # aiodns 3.5 imports the pycares 4.x API.
+            dependencies: "pycares==4.10.0 habluetooth==4.0.2"
+          - ha: "2026.10.4"
             python: "3.14"
-            harness: "pytest-homeassistant-custom-component"
+            harness: "pytest-homeassistant-custom-component==0.13.375"
+            # This harness patches habluetooth.util.recover_adapter.
+            dependencies: "habluetooth==7.3.0"
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -37,9 +41,9 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
       - name: Install test dependencies
-        run: pip install -r requirements_test_ha.txt "${{ matrix.harness }}"
+        run: pip install -r requirements_test_ha.txt "${{ matrix.harness }}" ${{ matrix.dependencies }}
       - name: Verify the declared minimum
-        if: matrix.ha != 'current'
+        if: matrix.ha == '2025.8.0'
         run: |
           python - <<'PYTHON'
           import json
