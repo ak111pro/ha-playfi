@@ -1,0 +1,113 @@
+{
+  "entity": {
+    "binary_sensor": {
+      "aux_zone": {
+        "default": "mdi:television-speaker-off",
+        "state": {
+          "on": "mdi:television-speaker"
+        }
+      },
+      "update_running": {
+        "default": "mdi:update"
+      }
+    },
+    "number": {
+      "sync_delay": {
+        "default": "mdi:timer-sync-outline"
+      },
+      "volume": {
+        "default": "mdi:volume-high"
+      },
+      "zone_share": {
+        "default": "mdi:tune-variant"
+      }
+    },
+    "select": {
+      "group": {
+        "default": "mdi:speaker-multiple"
+      }
+    },
+    "sensor": {
+      "stereo_pair": {
+        "default": "mdi:speaker-multiple"
+      },
+      "pair_speakers": {
+        "default": "mdi:speaker-multiple"
+      },
+      "media_source_format": {
+        "default": "mdi:file-music-outline"
+      },
+      "media_format": {
+        "default": "mdi:sine-wave"
+      },
+      "wifi_signal": {
+        "default": "mdi:wifi"
+      },
+      "connection": {
+        "default": "mdi:lan-connect"
+      },
+      "play_state": {
+        "default": "mdi:play-circle-outline",
+        "state": {
+          "idle": "mdi:stop-circle-outline",
+          "sharing": "mdi:cast-audio",
+          "playing": "mdi:play-circle",
+          "paused": "mdi:pause-circle"
+        }
+      }
+    },
+    "event": {
+      "aux_zone_event": {
+        "default": "mdi:television-speaker"
+      }
+    },
+    "button": {
+      "swap_channels": {
+        "default": "mdi:swap-horizontal"
+      }
+    },
+    "switch": {
+      "keep_zone_ratio": {
+        "default": "mdi:scale-balance"
+      },
+      "local_media_hi_res": {
+        "default": "mdi:speaker-wireless"
+      }
+    }
+  },
+  "services": {
+    "join_group": {
+      "service": "mdi:speaker-multiple"
+    },
+    "leave_group": {
+      "service": "mdi:speaker-off"
+    },
+    "add_zone": {
+      "service": "mdi:surround-sound"
+    },
+    "remove_zone": {
+      "service": "mdi:surround-sound"
+    },
+    "open_aux_zone": {
+      "service": "mdi:television-speaker"
+    },
+    "close_aux_zone": {
+      "service": "mdi:television-speaker-off"
+    },
+    "resync_aux_zone": {
+      "service": "mdi:sync"
+    },
+    "create_stereo_pair": {
+      "service": "mdi:speaker-multiple"
+    },
+    "disband_stereo_pair": {
+      "service": "mdi:speaker-off"
+    },
+    "play_local_media": {
+      "service": "mdi:file-music"
+    },
+    "stop_local_media": {
+      "service": "mdi:music-circle"
+    }
+  }
+}

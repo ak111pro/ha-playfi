@@ -1,0 +1,15 @@
+{
+  "domain": "playfi",
+  "name": "DTS Play-Fi",
+  "after_dependencies": ["file_upload", "media_source"],
+  "codeowners": ["@ak111pro"],
+  "config_flow": true,
+  "documentation": "https://github.com/ak111pro/ha-playfi",
+  "integration_type": "hub",
+  "iot_class": "local_polling",
+  "issue_tracker": "https://github.com/ak111pro/ha-playfi/issues",
+  "requirements": ["pycryptodome>=3.20.0"],
+  "single_config_entry": true,
+  "ssdp": [{ "manufacturer": "Phorus" }],
+  "version": "0.1.0"
+}

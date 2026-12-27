@@ -1,0 +1,695 @@
+{
+  "config": {
+    "flow_title": "{name}",
+    "step": {
+      "user": {
+        "title": "DTS Play-Fi",
+        "description": "Discover Play-Fi devices on the local network. Local playback credentials are optional. After setup, use Configure to upload your certificate and key. The paths below remain available as an advanced alternative.",
+        "data": {
+          "broadcast_targets": "Broadcast targets (comma-separated, e.g. 255.255.255.255)",
+          "listen_port": "Announce listen port (devices connect back here)",
+          "vendor_cert": "Client certificate file path",
+          "vendor_key": "Private key file path"
+        },
+        "data_description": {
+          "broadcast_targets": "Broadcast address(es) for discovery, comma-separated. Keep 255.255.255.255 unless your speakers are in another subnet (then add that subnet's broadcast address). Speakers ignore their own unicast address.",
+          "listen_port": "TCP port the speakers connect back to; it must be reachable from the speakers.",
+          "vendor_cert": "Optional path inside Home Assistant to a file you supply. Clear both paths to remove credentials.",
+          "vendor_key": "Optional path inside Home Assistant to a file you supply. Clear both paths to remove credentials."
+        }
+      }
+    },
+    "error": {
+      "no_devices": "No Play-Fi devices answered the announce pulse.",
+      "listen_port_unavailable": "The listen port is already in use.",
+      "invalid_targets": "Enter one or more IPv4 broadcast addresses, separated by commas.",
+      "incomplete_credentials": "Provide both file paths or leave both empty.",
+      "missing_certificate": "Provide a certificate file.",
+      "missing_key": "Provide a private-key file.",
+      "absolute_paths_required": "Use absolute file paths inside Home Assistant.",
+      "unreadable_certificate": "Home Assistant cannot read the certificate file.",
+      "unreadable_key": "Home Assistant cannot read the private-key file.",
+      "invalid_certificate": "The certificate must be a PEM certificate file.",
+      "invalid_key": "The private key must be an unencrypted PEM key file.",
+      "key_mismatch": "The certificate and private key do not match.",
+      "encrypted_key": "Password-protected private keys are not supported. Choose an unencrypted key file.",
+      "invalid_credentials": "The certificate or key could not be loaded. Check the files and their format.",
+      "credentials_too_large": "The certificate exceeds 256 KiB or the private key exceeds 64 KiB.",
+      "invalid_upload": "An upload is missing or expired. Select both files again.",
+      "storage_error": "The uploaded files could not be saved privately. Existing settings were preserved.",
+      "cannot_connect": "The speaker connection could not be completed.",
+      "authentication_failed": "The speaker rejected the TLS connection or client credentials.",
+      "device_busy": "This speaker has an active session. Close its zone before testing.",
+      "confirmation_required": "Confirm that you want to stop using the saved credentials."
+    },
+    "abort": {
+      "already_configured": "Play-Fi is already set up.",
+      "single_instance_allowed": "Play-Fi is already set up."
+    }
+  },
+  "services": {
+    "join_group": {
+      "name": "Join group",
+      "description": "Adds a Play-Fi speaker to a playback group.",
+      "fields": {
+        "device": {
+          "name": "Device",
+          "description": "Play-Fi device"
+        },
+        "group": {
+          "name": "Group",
+          "description": "Group name to join"
+        },
+        "channel": {
+          "name": "Channel",
+          "description": "Group channel (s=stereo, 1/2 for surround roles)"
+        }
+      }
+    },
+    "leave_group": {
+      "name": "Leave group",
+      "description": "Removes a Play-Fi speaker from its current group.",
+      "fields": {
+        "device": {
+          "name": "Device",
+          "description": "Play-Fi device"
+        }
+      }
+    },
+    "add_zone": {
+      "name": "Add multichannel zone",
+      "description": "Adds a multichannel (surround) zone to a Play-Fi speaker.",
+      "fields": {
+        "device": {
+          "name": "Device",
+          "description": "Play-Fi device"
+        },
+        "zone": {
+          "name": "Zone",
+          "description": "Zone name"
+        },
+        "channel": {
+          "name": "Channel",
+          "description": "Zone channel (l, r, rl, rr, ...)"
+        }
+      }
+    },
+    "remove_zone": {
+      "name": "Remove multichannel zone",
+      "description": "Removes the multichannel zone currently assigned to a speaker.",
+      "fields": {
+        "device": {
+          "name": "Device",
+          "description": "Play-Fi device"
+        }
+      }
+    },
+    "open_aux_zone": {
+      "name": "Open aux zone",
+      "description": "Routes the external/aux audio input of a Play-Fi device (e.g. a TV's aux-in) to other Play-Fi devices.",
+      "fields": {
+        "source": {
+          "name": "Source",
+          "description": "The device whose input is shared (e.g. the TV)."
+        },
+        "members": {
+          "name": "Members",
+          "description": "Devices that play the shared audio. Pick a stereo pair (or one of its speakers) to get both left and right."
+        },
+        "input": {
+          "name": "Input",
+          "description": "Input to share, as the source calls it (AndroidTV on a Philips TV). Leave empty to use the input shared right now or the known one for the source."
+        }
+      }
+    },
+    "close_aux_zone": {
+      "name": "Close aux zone",
+      "description": "Closes the aux zone opened on the source device.",
+      "fields": {
+        "source": {
+          "name": "Source",
+          "description": "The device whose input is shared (e.g. the TV)."
+        }
+      }
+    },
+    "resync_aux_zone": {
+      "name": "Re-sync aux zone",
+      "description": "Closes the aux zone, waits and opens it again with the same speakers. Use it when the speakers drift out of sync with the source.",
+      "fields": {
+        "source": {
+          "name": "Source",
+          "description": "The device whose input is shared (e.g. the TV)."
+        },
+        "members": {
+          "name": "Members",
+          "description": "Devices that play the shared audio. Pick a stereo pair (or one of its speakers) to get both left and right."
+        },
+        "input": {
+          "name": "Input",
+          "description": "Input to share, as the source calls it (AndroidTV on a Philips TV). Leave empty to use the input shared right now or the known one for the source."
+        },
+        "delay": {
+          "name": "Delay",
+          "description": "Seconds to wait between closing and re-opening. The TV needs ~5-6 s to clean up; the re-open is retried until it accepts, so a short delay is fine."
+        }
+      }
+    },
+    "create_stereo_pair": {
+      "name": "Create stereo pair",
+      "description": "Pairs two single speakers as left and right. Speakers already in a pair must be disbanded first.",
+      "fields": {
+        "left": {
+          "name": "Left speaker",
+          "description": "Plays the left channel; the other speaker connects to it."
+        },
+        "right": {
+          "name": "Right speaker",
+          "description": "Plays the right channel."
+        },
+        "name": {
+          "name": "Name",
+          "description": "Name of the pair, as the Play-Fi app shows it."
+        }
+      }
+    },
+    "disband_stereo_pair": {
+      "name": "Disband stereo pair",
+      "description": "Takes both speakers out of the stereo pair; afterwards they play as single speakers.",
+      "fields": {
+        "pair": {
+          "name": "Stereo pair",
+          "description": "The stereo pair device."
+        }
+      }
+    },
+    "create_spotify_group": {
+      "name": "Create Spotify group",
+      "description": "Groups speakers for Spotify Connect: they show up in Spotify as one speaker and play in sync.",
+      "fields": {
+        "leader": {
+          "name": "Leader",
+          "description": "The speaker or stereo pair that leads the group (Spotify plays to it)."
+        },
+        "members": {
+          "name": "Speakers",
+          "description": "Single speakers or stereo pairs; a pair always comes with both speakers."
+        },
+        "name": {
+          "name": "Name",
+          "description": "Name of the group, as Spotify and the Play-Fi app show it."
+        },
+        "volume": {
+          "name": "Volume while joining",
+          "description": "New members are held at this volume while they join (the speakers play a joining member at full volume otherwise). Empty = each member's current volume."
+        }
+      }
+    },
+    "rename_spotify_group": {
+      "name": "Rename Spotify group",
+      "description": "Gives a Spotify group a new name.",
+      "fields": {
+        "group": {
+          "name": "Group",
+          "description": "The group's leader, or any speaker or stereo pair in it."
+        },
+        "name": {
+          "name": "New name",
+          "description": "The new name of the group."
+        }
+      }
+    },
+    "delete_spotify_group": {
+      "name": "Delete Spotify group",
+      "description": "Deletes a Spotify group for good; its speakers play on their own again.",
+      "fields": {
+        "group": {
+          "name": "Group",
+          "description": "The group's leader, or any speaker or stereo pair in it."
+        }
+      }
+    },
+    "add_to_spotify_group": {
+      "name": "Add to Spotify group",
+      "description": "Adds speakers to a Spotify group; they join the playback right away.",
+      "fields": {
+        "group": {
+          "name": "Group",
+          "description": "The group's leader, or any speaker or stereo pair in it."
+        },
+        "members": {
+          "name": "Speakers",
+          "description": "Single speakers or stereo pairs; a pair always comes with both speakers."
+        },
+        "volume": {
+          "name": "Volume while joining",
+          "description": "New members are held at this volume while they join (the speakers play a joining member at full volume otherwise). Empty = each member's current volume."
+        }
+      }
+    },
+    "remove_from_spotify_group": {
+      "name": "Remove from Spotify group",
+      "description": "Takes speakers out of a Spotify group (not the leader; delete the group instead).",
+      "fields": {
+        "group": {
+          "name": "Group",
+          "description": "The group's leader, or any speaker or stereo pair in it."
+        },
+        "members": {
+          "name": "Speakers",
+          "description": "Single speakers or stereo pairs; a pair always comes with both speakers."
+        }
+      }
+    },
+    "rename_stereo_pair": {
+      "name": "Rename stereo pair",
+      "description": "Gives a stereo pair a new name (the Play-Fi app and Spotify show it).",
+      "fields": {
+        "pair": {
+          "name": "Stereo pair",
+          "description": "The stereo pair device."
+        },
+        "name": {
+          "name": "New name",
+          "description": "The new name of the pair."
+        }
+      }
+    },
+    "delete_group": {
+      "name": "Delete group",
+      "description": "Deletes a Play-Fi group (room); its speakers stay as they are otherwise.",
+      "fields": {
+        "group": {
+          "name": "Group",
+          "description": "Name of the group, as the Play-Fi app shows it."
+        }
+      }
+    },
+    "rename_group": {
+      "name": "Rename group",
+      "description": "Gives a Play-Fi group (room) a new name.",
+      "fields": {
+        "group": {
+          "name": "Group",
+          "description": "Current name of the group, as the Play-Fi app shows it."
+        },
+        "name": {
+          "name": "New name",
+          "description": "The new name of the group."
+        }
+      }
+    },
+    "play_local_media": {
+      "name": "Play local media",
+      "description": "Stream a local audio file to a speaker or stereo-pair leader. Hi-res must be enabled for all pair members.",
+      "fields": {
+        "device": {
+          "name": "Device",
+          "description": "Play-Fi device. Pick a stereo pair to play on both members."
+        },
+        "file": {
+          "name": "File",
+          "description": "Absolute audio file path in an allowed Home Assistant media directory."
+        },
+        "artist": {
+          "name": "Artist",
+          "description": "Artist shown on the speaker (optional)."
+        },
+        "album": {
+          "name": "Album",
+          "description": "Album shown on the speaker (optional)."
+        },
+        "track": {
+          "name": "Track",
+          "description": "Track name shown on the speaker (optional)."
+        },
+        "volume": {
+          "name": "Volume",
+          "description": "Playback volume 0-100. Leave empty to keep the device's current volume."
+        }
+      }
+    },
+    "stop_local_media": {
+      "name": "Stop local media",
+      "description": "Stop the local-media stream on these devices and unpair them.",
+      "fields": {
+        "device": {
+          "name": "Device",
+          "description": "Play-Fi device"
+        }
+      }
+    }
+  },
+  "entity": {
+    "number": {
+      "sync_delay": {
+        "name": "Sync delay"
+      },
+      "volume": {
+        "name": "Volume"
+      },
+      "zone_share": {
+        "name": "Zone share"
+      }
+    },
+    "select": {
+      "group": {
+        "name": "Group"
+      }
+    },
+    "sensor": {
+      "stereo_pair": {
+        "name": "Stereo pair",
+        "state_attributes": {
+          "channel": {
+            "name": "Channel"
+          },
+          "members": {
+            "name": "Members"
+          }
+        }
+      },
+      "pair_speakers": {
+        "name": "Speakers",
+        "state_attributes": {
+          "missing": {
+            "name": "Missing speakers"
+          }
+        }
+      },
+      "media_source_format": {
+        "name": "Audio source format",
+        "state_attributes": {
+          "container": {
+            "name": "File container"
+          },
+          "codec": {
+            "name": "Codec"
+          },
+          "sample_rate": {
+            "name": "Sample rate"
+          },
+          "bit_depth": {
+            "name": "Bit depth"
+          },
+          "channels": {
+            "name": "Channels"
+          },
+          "hi_res": {
+            "name": "Hi-res"
+          },
+          "average_bitrate": {
+            "name": "Average file bitrate (bit/s)"
+          },
+          "bitrate_type": {
+            "name": "Bitrate type"
+          },
+          "includes_metadata": {
+            "name": "Includes file metadata"
+          }
+        }
+      },
+      "media_source_bitrate": {
+        "name": "Audio source bitrate",
+        "state_attributes": {
+          "container": {
+            "name": "File container"
+          },
+          "codec": {
+            "name": "Codec"
+          },
+          "sample_rate": {
+            "name": "Sample rate"
+          },
+          "bit_depth": {
+            "name": "Bit depth"
+          },
+          "channels": {
+            "name": "Channels"
+          },
+          "hi_res": {
+            "name": "Hi-res"
+          },
+          "average_bitrate": {
+            "name": "Average file bitrate (bit/s)"
+          },
+          "bitrate_type": {
+            "name": "Bitrate type"
+          },
+          "includes_metadata": {
+            "name": "Includes file metadata"
+          }
+        }
+      },
+      "media_format": {
+        "name": "Current local media format",
+        "state_attributes": {
+          "codec": {
+            "name": "Codec"
+          },
+          "sample_rate": {
+            "name": "Sample rate"
+          },
+          "bit_depth": {
+            "name": "Bit depth"
+          },
+          "channels": {
+            "name": "Channels"
+          },
+          "hi_res": {
+            "name": "Hi-res"
+          },
+          "average_bitrate": {
+            "name": "Average file bitrate (bit/s)"
+          },
+          "bitrate_type": {
+            "name": "Bitrate type"
+          },
+          "includes_metadata": {
+            "name": "Includes FLAC metadata"
+          }
+        }
+      },
+      "media_resync_events": {
+        "name": "Local media resync events",
+        "state_attributes": {
+          "last_reported_at": {
+            "name": "Last resync report"
+          }
+        }
+      },
+      "media_bitrate": {
+        "name": "Current local media bitrate",
+        "state_attributes": {
+          "codec": {
+            "name": "Codec"
+          },
+          "sample_rate": {
+            "name": "Sample rate"
+          },
+          "bit_depth": {
+            "name": "Bit depth"
+          },
+          "channels": {
+            "name": "Channels"
+          },
+          "hi_res": {
+            "name": "Hi-res"
+          },
+          "average_bitrate": {
+            "name": "Average file bitrate (bit/s)"
+          },
+          "bitrate_type": {
+            "name": "Bitrate type"
+          },
+          "includes_metadata": {
+            "name": "Includes FLAC metadata"
+          }
+        }
+      },
+      "wifi_signal": {
+        "name": "Wi-Fi signal"
+      },
+      "connection": {
+        "name": "Connection",
+        "state": {
+          "wired": "Wired",
+          "wireless-5g": "Wi-Fi 5 GHz",
+          "wireless-2g": "Wi-Fi 2.4 GHz"
+        }
+      },
+      "play_state": {
+        "name": "Playback",
+        "state": {
+          "idle": "Idle",
+          "sharing": "Sharing its input",
+          "playing": "Playing",
+          "paused": "Paused"
+        },
+        "state_attributes": {
+          "pstate": {
+            "name": "Raw state"
+          }
+        }
+      },
+      "spotify_group": {
+        "name": "Spotify group",
+        "state_attributes": {
+          "leader": {
+            "name": "Leader"
+          },
+          "members": {
+            "name": "Members"
+          }
+        }
+      }
+    },
+    "binary_sensor": {
+      "aux_zone": {
+        "name": "Aux zone",
+        "state_attributes": {
+          "role": {
+            "name": "Role",
+            "state": {
+              "source": "Source",
+              "member": "Member"
+            }
+          },
+          "input": {
+            "name": "Input"
+          },
+          "members": {
+            "name": "Members"
+          },
+          "source": {
+            "name": "Source"
+          }
+        }
+      },
+      "update_running": {
+        "name": "Firmware update running"
+      }
+    },
+    "event": {
+      "aux_zone_event": {
+        "name": "Aux zone change",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "opened": "Opened",
+              "closed": "Closed"
+            }
+          },
+          "initiator": {
+            "name": "Initiator",
+            "state": {
+              "home_assistant": "Home Assistant",
+              "external": "Elsewhere (app or device)"
+            }
+          },
+          "input": {
+            "name": "Input"
+          },
+          "members": {
+            "name": "Members"
+          }
+        }
+      }
+    },
+    "button": {
+      "swap_channels": {
+        "name": "Swap left and right"
+      }
+    },
+    "media_player": {
+      "player": {
+        "name": "Play-Fi"
+      }
+    },
+    "switch": {
+      "keep_zone_ratio": {
+        "name": "Keep zone ratio"
+      },
+      "local_media_hi_res": {
+        "name": "Local media hi-res"
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Local playback setup",
+        "menu_options": {
+          "upload": "Upload certificate and key",
+          "paths": "Use existing file paths",
+          "test": "Test connection (no audio)",
+          "clear": "Forget credentials"
+        }
+      },
+      "upload": {
+        "title": "Upload certificate and key",
+        "description": "Choose the certificate and unencrypted private-key files you already have. Both files are checked before saving. Uploading does not contact a speaker. Afterwards, use Configure to test the connection if desired.",
+        "data": {
+          "certificate_file": "Certificate file",
+          "private_key_file": "Private key file"
+        },
+        "data_description": {
+          "certificate_file": "PEM certificate or certificate chain.",
+          "private_key_file": "Unencrypted PEM key matching the certificate."
+        }
+      },
+      "paths": {
+        "title": "Use existing file paths",
+        "description": "Advanced alternative: enter absolute paths inside Home Assistant. Existing files are not copied or changed.",
+        "data": {
+          "vendor_cert": "Certificate file path",
+          "vendor_key": "Private key file path"
+        }
+      },
+      "test": {
+        "title": "Test connection (no audio)",
+        "description": "Choose an idle speaker. This checks the saved files and connection without playing audio. A successful connection check does not verify audio playback.",
+        "data": {
+          "test_device": "Speaker"
+        }
+      },
+      "test_result": {
+        "title": "Connection checked",
+        "description": "Connection check passed ({tls_version}). Play a track to verify audio playback."
+      },
+      "clear": {
+        "title": "Forget credentials",
+        "description": "Forget the configured paths without stopping existing playback. Uploaded files remain privately stored until the integration is removed. External files are not deleted.",
+        "data": {
+          "confirm": "Forget saved credentials"
+        }
+      }
+    },
+    "error": {
+      "incomplete_credentials": "Provide both file paths or leave both empty.",
+      "missing_certificate": "Provide a certificate file.",
+      "missing_key": "Provide a private-key file.",
+      "absolute_paths_required": "Use absolute file paths inside Home Assistant.",
+      "unreadable_certificate": "Home Assistant cannot read the certificate file.",
+      "unreadable_key": "Home Assistant cannot read the private-key file.",
+      "invalid_certificate": "The certificate must be a PEM certificate file.",
+      "invalid_key": "The private key must be an unencrypted PEM key file.",
+      "key_mismatch": "The certificate and private key do not match.",
+      "encrypted_key": "Password-protected private keys are not supported. Choose an unencrypted key file.",
+      "invalid_credentials": "The certificate or key could not be loaded. Check the files and their format.",
+      "credentials_too_large": "The certificate exceeds 256 KiB or the private key exceeds 64 KiB.",
+      "invalid_upload": "An upload is missing or expired. Select both files again.",
+      "storage_error": "The uploaded files could not be saved privately. Existing settings were preserved.",
+      "cannot_connect": "The speaker connection could not be completed.",
+      "authentication_failed": "The speaker rejected the TLS connection or client credentials.",
+      "device_busy": "This speaker has an active session. Close its zone before testing.",
+      "confirmation_required": "Confirm that you want to stop using the saved credentials.",
+      "integration_not_ready": "The integration is being removed or is no longer available.",
+      "credentials_changed": "Playback credentials changed while this check was waiting. Run the check again."
+    },
+    "abort": {
+      "upload_unavailable": "File upload is currently unavailable.",
+      "credentials_not_configured": "Configure a certificate and key first.",
+      "integration_not_ready": "The integration must be loaded before testing a connection."
+    }
+  }
+}

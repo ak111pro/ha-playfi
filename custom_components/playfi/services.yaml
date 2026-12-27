@@ -1,0 +1,284 @@
+join_group:
+  fields:
+    device:
+      required: true
+      selector:
+        device:
+          integration: playfi
+    group:
+      required: true
+      selector:
+        text:
+    channel:
+      default: s
+      selector:
+        text:
+
+leave_group:
+  fields:
+    device:
+      required: true
+      selector:
+        device:
+          integration: playfi
+
+add_zone:
+  fields:
+    device:
+      required: true
+      selector:
+        device:
+          integration: playfi
+    zone:
+      required: true
+      selector:
+        text:
+    channel:
+      required: true
+      selector:
+        text:
+
+remove_zone:
+  fields:
+    device:
+      required: true
+      selector:
+        device:
+          integration: playfi
+
+open_aux_zone:
+  fields:
+    source:
+      required: true
+      selector:
+        device:
+          integration: playfi
+    members:
+      required: true
+      selector:
+        device:
+          integration: playfi
+          multiple: true
+    input:
+      example: AndroidTV
+      selector:
+        select:
+          options:
+            - AndroidTV
+          custom_value: true
+
+close_aux_zone:
+  fields:
+    source:
+      required: true
+      selector:
+        device:
+          integration: playfi
+
+resync_aux_zone:
+  fields:
+    source:
+      required: true
+      selector:
+        device:
+          integration: playfi
+    members:
+      required: true
+      selector:
+        device:
+          integration: playfi
+          multiple: true
+    input:
+      example: AndroidTV
+      selector:
+        select:
+          options:
+            - AndroidTV
+          custom_value: true
+    delay:
+      default: 2
+      selector:
+        number:
+          min: 0
+          max: 30
+          step: 0.5
+          unit_of_measurement: s
+
+create_stereo_pair:
+  fields:
+    left:
+      required: true
+      selector:
+        device:
+          integration: playfi
+    right:
+      required: true
+      selector:
+        device:
+          integration: playfi
+    name:
+      required: true
+      example: Stereo Pair
+      selector:
+        text:
+
+disband_stereo_pair:
+  fields:
+    pair:
+      required: true
+      selector:
+        device:
+          integration: playfi
+          model: Stereo pair
+
+create_spotify_group:
+  fields:
+    leader:
+      required: true
+      selector:
+        device:
+          integration: playfi
+    members:
+      required: false
+      selector:
+        device:
+          integration: playfi
+          multiple: true
+    name:
+      required: true
+      example: Living Room
+      selector:
+        text:
+    volume:
+      required: false
+      example: 20
+      selector:
+        number:
+          min: 0
+          max: 100
+          mode: slider
+
+rename_spotify_group:
+  fields:
+    group:
+      required: true
+      selector:
+        device:
+          integration: playfi
+    name:
+      required: true
+      selector:
+        text:
+
+delete_spotify_group:
+  fields:
+    group:
+      required: true
+      selector:
+        device:
+          integration: playfi
+
+add_to_spotify_group:
+  fields:
+    group:
+      required: true
+      selector:
+        device:
+          integration: playfi
+    members:
+      required: true
+      selector:
+        device:
+          integration: playfi
+          multiple: true
+    volume:
+      required: false
+      example: 20
+      selector:
+        number:
+          min: 0
+          max: 100
+          mode: slider
+
+remove_from_spotify_group:
+  fields:
+    group:
+      required: true
+      selector:
+        device:
+          integration: playfi
+    members:
+      required: true
+      selector:
+        device:
+          integration: playfi
+          multiple: true
+
+rename_stereo_pair:
+  fields:
+    pair:
+      required: true
+      selector:
+        device:
+          integration: playfi
+          model: Stereo pair
+    name:
+      required: true
+      example: Living Room
+      selector:
+        text:
+
+delete_group:
+  fields:
+    group:
+      required: true
+      example: Living Room
+      selector:
+        text:
+
+rename_group:
+  fields:
+    group:
+      required: true
+      example: Living Room
+      selector:
+        text:
+    name:
+      required: true
+      example: Lounge
+      selector:
+        text:
+
+play_local_media:
+  fields:
+    device:
+      required: true
+      selector:
+        device:
+          integration: playfi
+    file:
+      required: true
+      selector:
+        text:
+    artist:
+      selector:
+        text:
+    album:
+      selector:
+        text:
+    track:
+      selector:
+        text:
+    volume:
+      selector:
+        number:
+          min: 0
+          max: 100
+
+stop_local_media:
+  fields:
+    device:
+      required: true
+      selector:
+        device:
+          integration: playfi
