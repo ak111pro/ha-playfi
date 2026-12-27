@@ -12,10 +12,10 @@ pytest.importorskip("pytest_homeassistant_custom_component")
 from custom_components.playfi.coordinator import pair_key  # noqa: E402
 from custom_components.playfi.protocol import TRANSPORT_PAUSE, TRANSPORT_PLAY  # noqa: E402
 from homeassistant.components.media_player import (  # noqa: E402
+    DATA_COMPONENT,
     MediaPlayerEntityFeature,
     MediaPlayerState,
 )
-from homeassistant.components.media_player.const import DATA_COMPONENT  # noqa: E402
 from homeassistant.exceptions import HomeAssistantError  # noqa: E402
 
 from .common import SOURCE, SPEAKER_A, SPEAKER_B  # noqa: E402

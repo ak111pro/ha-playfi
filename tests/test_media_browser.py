@@ -19,8 +19,11 @@ pytest.importorskip("pytest_homeassistant_custom_component")
 
 from custom_components.playfi.dlna_media import DlnaResource  # noqa: E402
 from homeassistant.components import media_source  # noqa: E402
-from homeassistant.components.media_player import MediaClass, MediaPlayerEntityFeature  # noqa: E402
-from homeassistant.components.media_player.const import DATA_COMPONENT  # noqa: E402
+from homeassistant.components.media_player import (  # noqa: E402
+    DATA_COMPONENT,
+    MediaClass,
+    MediaPlayerEntityFeature,
+)
 from homeassistant.exceptions import HomeAssistantError  # noqa: E402
 from homeassistant.helpers import entity_registry as er  # noqa: E402
 from homeassistant.setup import async_setup_component  # noqa: E402

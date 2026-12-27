@@ -123,6 +123,7 @@ async def test_stop_ignores_only_the_retired_report(hass, tmp_path, senders, pst
     entry = await _setup(hass, tmp_path)
     coordinator = entry.runtime_data
     player = SpeakerPlayer(coordinator, SPEAKER_A)
+    player.hass = hass
     sender = await _start(hass, tmp_path, coordinator, [SPEAKER_A], trackname="Example track")
     sender.ready()
     device = coordinator.devices[SPEAKER_A]
