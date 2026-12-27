@@ -57,6 +57,10 @@ def loaded_dlna_servers(hass: HomeAssistant) -> list[ConfigEntry]:
     ]
 
 
+def _mime_type(value: str) -> str:
+    return value.partition(";")[0].strip().lower()
+
+
 def _audio_suffix(mime: str, *, is_music: bool) -> str | None:
     # Some DLNA servers advertise audio-only MP4 containers as video/mp4.
     # M4A preparation still probes the stream for a supported audio codec.
@@ -66,7 +70,7 @@ def _audio_suffix(mime: str, *, is_music: bool) -> str | None:
 
 
 def supported_dlna_audio(media_type: str, *, is_music: bool = False) -> bool:
-    mime = media_type.split(";", 1)[0].strip().lower()
+    mime = _mime_type(media_type)
     return _audio_suffix(mime, is_music=is_music) is not None
 
 
@@ -108,8 +112,8 @@ async def async_resolve_dlna(hass: HomeAssistant, track: DlnaTrack) -> DlnaResou
         raise DlnaMediaError("The DLNA server could not resolve the selected track") from None
     if configured_origin() != origin or _origin(resolved.url) != origin:
         raise DlnaMediaError("The DLNA resource must be on the configured server's HTTP(S) origin")
-    mime = resolved.mime_type.split(";", 1)[0].strip().lower()
-    requested_type = track.media_type.split(";", 1)[0].strip().lower()
+    mime = _mime_type(resolved.mime_type)
+    requested_type = _mime_type(track.media_type)
     metadata = getattr(resolved, "didl_metadata", None)
     suffix = _audio_suffix(
         mime, is_music=getattr(metadata, "upnp_class", None) in _DIDL_MUSIC_CLASSES

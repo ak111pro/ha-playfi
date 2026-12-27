@@ -4,14 +4,14 @@ from __future__ import annotations
 
 from homeassistant.components.button import ButtonEntity
 from homeassistant.const import EntityCategory
-from homeassistant.core import HomeAssistant, callback
-from homeassistant.helpers.device_registry import DeviceInfo
+from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from . import PlayFiConfigEntry
 from .const import DOMAIN
 from .coordinator import PlayFiCoordinator
+from .entity import async_add_per_pair, pair_device_info
 
 
 async def async_setup_entry(
@@ -19,18 +19,7 @@ async def async_setup_entry(
     entry: PlayFiConfigEntry,
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
-    coordinator = entry.runtime_data
-    added: set[str] = set()
-
-    @callback
-    def _add_new_pairs() -> None:
-        new = [key for key in coordinator.stereo_pairs if key not in added]
-        added.update(new)
-        if new:
-            async_add_entities(SwapChannelsButton(coordinator, key) for key in new)
-
-    _add_new_pairs()
-    entry.async_on_unload(coordinator.async_add_listener(_add_new_pairs))
+    async_add_per_pair(entry, async_add_entities, SwapChannelsButton)
 
 
 class SwapChannelsButton(CoordinatorEntity[PlayFiCoordinator], ButtonEntity):
@@ -44,12 +33,7 @@ class SwapChannelsButton(CoordinatorEntity[PlayFiCoordinator], ButtonEntity):
         super().__init__(coordinator)
         self._key = key
         self._attr_unique_id = f"{DOMAIN}-{key}-swap_channels"
-        self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, key)},
-            name=coordinator.pair_name(key),
-            manufacturer="DTS Play-Fi",
-            model="Stereo pair",
-        )
+        self._attr_device_info = pair_device_info(coordinator, key)
 
     @property
     def available(self) -> bool:

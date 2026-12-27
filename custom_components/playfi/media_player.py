@@ -29,7 +29,6 @@ from homeassistant.components.media_player import (
 from homeassistant.components.media_player.const import RepeatMode
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
-from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
@@ -44,7 +43,7 @@ from .coordinator import (
     pair_key,
 )
 from .dlna_media import DLNA_DOMAIN, DlnaTrack, loaded_dlna_servers, supported_dlna_audio
-from .entity import PlayFiEntity
+from .entity import PlayFiEntity, pair_device_info
 from .localmedia_prepare import LOCAL_AUDIO_MIME_TYPES
 from .localplaylist import PLAYLIST_SUFFIXES
 from .protocol import (
@@ -233,7 +232,15 @@ class _PlayFiPlayer(MediaPlayerEntity):
                 if self._local_progress() is not None:
                     return MediaPlayerState.PLAYING
                 return MediaPlayerState.IDLE
-        announced = _state(main, self._aux_source_id() is not None)
+        in_aux_zone = self._aux_source_id() is not None
+        if (
+            queue is None
+            and main
+            and not in_aux_zone
+            and self.coordinator.local_stop_pending(main.deviceid)
+        ):
+            return MediaPlayerState.IDLE
+        announced = _state(main, in_aux_zone)
         if queue is not None and self._local_progress() is not None:
             if announced == MediaPlayerState.IDLE:
                 # The first audio can arrive before the first track announcement.
@@ -680,6 +687,8 @@ class _PlayFiPlayer(MediaPlayerEntity):
         source = self.coordinator.aux_source_of(device)
         if source is not None:
             return source.name
+        if self.coordinator.local_stop_pending(device.deviceid):
+            return None
         return source_name(device.meta("msource"))
 
     def _player_entity_id(self, deviceid: str) -> str | None:
@@ -863,12 +872,7 @@ class PairPlayer(CoordinatorEntity[PlayFiCoordinator], _PlayFiPlayer):
         super().__init__(coordinator)
         self._key = key
         self._attr_unique_id = f"{DOMAIN}-{key}-player"
-        self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, key)},
-            name=coordinator.pair_name(key),
-            manufacturer="DTS Play-Fi",
-            model="Stereo pair",
-        )
+        self._attr_device_info = pair_device_info(coordinator, key)
 
     @property
     def available(self) -> bool:

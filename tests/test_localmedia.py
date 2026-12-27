@@ -14,6 +14,7 @@ from custom_components.playfi.localmedia import (
     FlacInfo,
     build_stream_header,
     read_flac,
+    valid_seek_position,
 )
 
 
@@ -99,3 +100,13 @@ def test_read_flac_does_not_read_audio_into_memory():
     assert info.duration_ms == 1000
     assert info.average_bitrate == len(data + bytes(100000)) * 8
     assert source.tell() == 0
+
+
+@pytest.mark.parametrize("value", [0, 0.5, 120, 10**400])
+def test_valid_seek_seconds(value):
+    assert valid_seek_position(value)
+
+
+@pytest.mark.parametrize("value", [True, False, None, "1", -1, float("inf"), float("nan")])
+def test_invalid_seek_seconds(value):
+    assert not valid_seek_position(value)

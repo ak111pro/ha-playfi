@@ -14,15 +14,14 @@ from homeassistant.components.sensor import (
     SensorStateClass,
 )
 from homeassistant.const import EntityCategory, UnitOfDataRate
-from homeassistant.core import HomeAssistant, callback
-from homeassistant.helpers.device_registry import DeviceInfo
+from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from . import PlayFiConfigEntry
 from .const import DOMAIN
 from .coordinator import LocalMediaTrack, PlayFiCoordinator, pair_key
-from .entity import PlayFiEntity, async_add_per_device
+from .entity import PlayFiEntity, async_add_per_device, async_add_per_pair, pair_device_info
 from .localmedia import ResyncStatus
 from .localmedia_prepare import AudioInput
 from .protocol import PlayFiDevice
@@ -132,29 +131,16 @@ async def async_setup_entry(
         )
 
     # One device per stereo pair, so it can be picked as a whole (e.g. as aux-zone member).
-    coordinator = entry.runtime_data
-    added: set[str] = set()
-
-    @callback
-    def _add_new_pairs() -> None:
-        new = [key for key in coordinator.stereo_pairs if key not in added]
-        added.update(new)
-        if new:
-            async_add_entities(
-                entity
-                for key in new
-                for entity in (
-                    PairSpeakersSensor(coordinator, key),
-                    PairMediaFormatSensor(coordinator, key),
-                    PairMediaBitrateSensor(coordinator, key),
-                    PairMediaResyncSensor(coordinator, key),
-                    PairMediaFormatSensor(coordinator, key, source=True),
-                    PairMediaBitrateSensor(coordinator, key, source=True),
-                )
-            )
-
-    _add_new_pairs()
-    entry.async_on_unload(coordinator.async_add_listener(_add_new_pairs))
+    async_add_per_pair(
+        entry,
+        async_add_entities,
+        PairSpeakersSensor,
+        PairMediaFormatSensor,
+        PairMediaBitrateSensor,
+        PairMediaResyncSensor,
+        lambda coordinator, key: PairMediaFormatSensor(coordinator, key, source=True),
+        lambda coordinator, key: PairMediaBitrateSensor(coordinator, key, source=True),
+    )
 
 
 class StereoPairSensor(PlayFiEntity, SensorEntity):
@@ -231,12 +217,7 @@ class PairSpeakersSensor(CoordinatorEntity[PlayFiCoordinator], SensorEntity):
         super().__init__(coordinator)
         self._key = key
         self._attr_unique_id = f"{DOMAIN}-{key}-speakers"
-        self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, key)},
-            name=coordinator.pair_name(key),
-            manufacturer="DTS Play-Fi",
-            model="Stereo pair",
-        )
+        self._attr_device_info = pair_device_info(coordinator, key)
 
     @property
     def available(self) -> bool:
@@ -402,12 +383,7 @@ class PairMediaFormatSensor(
         self._source = source
         self._attr_translation_key = self._quality_key()
         self._attr_unique_id = f"{DOMAIN}-{key}-{self._attr_translation_key}"
-        self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, key)},
-            name=coordinator.pair_name(key),
-            manufacturer="DTS Play-Fi",
-            model="Stereo pair",
-        )
+        self._attr_device_info = pair_device_info(coordinator, key)
 
     @property
     def available(self) -> bool:
@@ -465,12 +441,7 @@ class PairMediaResyncSensor(_MediaResyncValues, CoordinatorEntity[PlayFiCoordina
         super().__init__(coordinator)
         self._key = key
         self._attr_unique_id = f"{DOMAIN}-{key}-media_resync_events"
-        self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, key)},
-            name=coordinator.pair_name(key),
-            manufacturer="DTS Play-Fi",
-            model="Stereo pair",
-        )
+        self._attr_device_info = pair_device_info(coordinator, key)
 
     @property
     def available(self) -> bool:

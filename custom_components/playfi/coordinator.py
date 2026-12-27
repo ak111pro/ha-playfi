@@ -9,7 +9,6 @@ from dataclasses import dataclass, field, replace
 from datetime import datetime
 from functools import partial
 import logging
-import math
 import os
 from pathlib import Path
 import stat
@@ -62,6 +61,7 @@ from .localmedia import (
     PairingError,
     PlayResult,
     ResyncStatus,
+    valid_seek_position,
 )
 from .localmedia_prepare import (
     LOCAL_AUDIO_MIME_TYPES,
@@ -119,8 +119,8 @@ KNOWN_AUX_INPUTS = {"PhilipsTV": "AndroidTV"}
 # Fields that change on (almost) every status broadcast without meaning anything to HA.
 _VOLATILE_FIELDS = {"rssi", "redist"}
 
-# Allow three status announcements (~2.5 seconds apart) after audio restarts.
-_GAPLESS_SEEK_REPORT_GRACE = 8.0
+# Allow three status announcements (~2.5 seconds apart) after a gapless seek or Stop.
+_LOCAL_REPORT_GRACE = 8.0
 
 
 def _comparable(device: PlayFiDevice) -> dict:
@@ -304,6 +304,7 @@ class PlayFiCoordinator(DataUpdateCoordinator[dict[str, PlayFiDevice]]):
         self._local_media_lock = asyncio.Lock()
         self._local_media_preparation: tuple[set[str], Event] | None = None
         self._queues: dict[str, _OwnedQueue] = {}
+        self._stopped_reports: dict[str, tuple[tuple, float]] = {}
         self._queue_watches: dict[object, tuple[str, _OwnedQueue]] = {}
         self._queue_transitions: dict[asyncio.Task, str] = {}
         self._local_media_shutdown = False
@@ -1095,7 +1096,7 @@ class PlayFiCoordinator(DataUpdateCoordinator[dict[str, PlayFiDevice]]):
                 if sender.paused:
                     queue.gapless_seek_report_until = None
                 elif queue.awaiting_audio:
-                    queue.gapless_seek_report_until = time.monotonic() + _GAPLESS_SEEK_REPORT_GRACE
+                    queue.gapless_seek_report_until = time.monotonic() + _LOCAL_REPORT_GRACE
             queue.awaiting_audio = False
             queue.tv_handoff = None
             duration = (track.duration_ms + 999) // 1000
@@ -1135,6 +1136,16 @@ class PlayFiCoordinator(DataUpdateCoordinator[dict[str, PlayFiDevice]]):
                 queue.invalid = True
                 if active:
                     self._schedule_queue_task(leader, self._discard_invalid_queue(leader, queue))
+        for member, (report, until) in tuple(self._stopped_reports.items()):
+            if (
+                member not in self.devices
+                or not self.devices[member].ip
+                or time.monotonic() >= until
+                or self._local_source_report(member) != report
+                or self._owned_leaders([member])
+                or self.devices[member].aux_input
+            ):
+                del self._stopped_reports[member]
         self._local_media_progress = snapshots
         super().async_update_listeners()
 
@@ -1373,8 +1384,7 @@ class PlayFiCoordinator(DataUpdateCoordinator[dict[str, PlayFiDevice]]):
                 return snapshot.progress
         return None
 
-    def active_local_media(self, deviceid: str) -> LocalMediaTrack | None:
-        """Information owned by the active local sender for a speaker or pair member."""
+    def _active_local_leader(self, deviceid: str) -> str | None:
         for leader, members in self._local_media_members.items():
             if deviceid in members and leader in self.local_media_sessions:
                 queue = self._queues.get(leader)
@@ -1383,19 +1393,18 @@ class PlayFiCoordinator(DataUpdateCoordinator[dict[str, PlayFiDevice]]):
                 task = self.local_media_tasks.get(leader)
                 if task is None or task.done():
                     return None
-                return self._local_media_tracks.get(leader)
+                return leader if leader in self._local_media_tracks else None
         return None
+
+    def active_local_media(self, deviceid: str) -> LocalMediaTrack | None:
+        """Information owned by the active local sender for a speaker or pair member."""
+        leader = self._active_local_leader(deviceid)
+        return self._local_media_tracks[leader] if leader is not None else None
 
     def local_media_resync_status(self, deviceid: str) -> ResyncStatus | None:
         """Return the owning sender's report count for a receiver in its playback zone."""
-        if self.active_local_media(deviceid) is None:
-            return None
-        for leader, members in self._local_media_members.items():
-            if deviceid in members:
-                sender = self.local_media_sessions.get(leader)
-                if sender is not None and sender.healthy:
-                    return sender.resync_status
-        return None
+        leader = self._active_local_leader(deviceid)
+        return self.local_media_sessions[leader].resync_status if leader is not None else None
 
     async def _cancel_local_media_tasks(self, tasks: list[asyncio.Task]) -> list[object]:
         """Cancel once, then finish cleanup even if the operation is cancelled.
@@ -3124,12 +3133,7 @@ class PlayFiCoordinator(DataUpdateCoordinator[dict[str, PlayFiDevice]]):
 
     async def async_seek_local_media(self, deviceids: list[str], position: float) -> None:
         """Seek current owned streams once per leader, serialized with their teardown."""
-        if (
-            isinstance(position, bool)
-            or not isinstance(position, (int, float))
-            or (isinstance(position, float) and not math.isfinite(position))
-            or position < 0
-        ):
+        if not valid_seek_position(position):
             raise PlayFiError("Local-media seek position must be a finite non-negative number")
         attempts = {
             leader: (self._queues[leader].attempt, self._queues[leader].playlist.selected)
@@ -3200,6 +3204,11 @@ class PlayFiCoordinator(DataUpdateCoordinator[dict[str, PlayFiDevice]]):
                         ) from err
                     raise
 
+    def local_stop_pending(self, deviceid: str) -> bool:
+        """The receiver still announces the local track HA just stopped."""
+        stopped = self._stopped_reports.get(deviceid)
+        return stopped is not None and time.monotonic() < stopped[1]
+
     async def async_stop_local_media(self, deviceids: list[str]) -> None:
         """Wait for the old stream's complete cleanup before allowing replacement."""
         if preparation := self._local_media_preparation:
@@ -3207,7 +3216,26 @@ class PlayFiCoordinator(DataUpdateCoordinator[dict[str, PlayFiDevice]]):
             if members.intersection(deviceids):
                 cancelled.set()
         async with self._local_media_lock:
-            await self._stop_local_media_locked(self.with_pair_partners(deviceids))
+            targets = self.with_pair_partners(deviceids)
+            # Stop retires the queue before the receiver broadcasts idle. Suppress
+            # only its unchanged report, never a new source or an idle selection.
+            for leader in self._owned_leaders(targets):
+                queue = self._queues[leader]
+                if queue.loaded is None or not self._queue_valid(leader, queue):
+                    continue
+                for member, _, _ in queue.signature:
+                    report = self._local_source_report(member)
+                    source, title, state, _ = report
+                    if (
+                        source == "local_media"
+                        and title == queue.loaded.track.title
+                        and state in ("1", "2")
+                    ):
+                        self._stopped_reports[member] = (
+                            report,
+                            time.monotonic() + _LOCAL_REPORT_GRACE,
+                        )
+            await self._stop_local_media_locked(targets)
 
     async def async_quiesce_local_media(self) -> None:
         """Block new playback immediately and finish draining even if unload is cancelled."""

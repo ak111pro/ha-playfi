@@ -118,6 +118,65 @@ async def test_progress_uses_one_cached_utc_snapshot_for_every_player(
     _assert_no_progress(coordinator, player, deviceids[0])
 
 
+@pytest.mark.parametrize("pstate", ["1", "2"])
+async def test_stop_ignores_only_the_retired_report(hass, tmp_path, senders, pstate):
+    entry = await _setup(hass, tmp_path)
+    coordinator = entry.runtime_data
+    player = SpeakerPlayer(coordinator, SPEAKER_A)
+    sender = await _start(hass, tmp_path, coordinator, [SPEAKER_A], trackname="Example track")
+    sender.ready()
+    device = coordinator.devices[SPEAKER_A]
+    device.fields.update(
+        metadata={"msource": "Local_Media", "trackname": "Example track"}, pstate=pstate
+    )
+    coordinator.async_update_listeners()
+    await player.async_media_stop()
+    assert hass.states.get(_player_id(hass, SPEAKER_A)).state == "idle"
+    assert player.source is None
+    assert not player.supported_features & MediaPlayerEntityFeature.STOP
+    assert coordinator.local_media_resync_status(SPEAKER_A) is None
+    device.fields["volume"] = "12"
+    coordinator.async_update_listeners()
+    assert player.state == "idle"
+    # Same title from another controller must become visible immediately.
+    device.fields["paired"] = "192.0.2.231"
+    coordinator.async_update_listeners()
+    assert player.state == ("playing" if pstate == "1" else "paused")
+    assert player.source == "Play-Fi app"
+
+
+@pytest.mark.parametrize("change", ["expired", "missing_ip"])
+async def test_stop_report_is_retired(hass, tmp_path, senders, change):
+    entry = await _setup(hass, tmp_path)
+    coordinator = entry.runtime_data
+    sender = await _start(hass, tmp_path, coordinator, [SPEAKER_A], trackname="Example")
+    sender.ready()
+    coordinator.devices[SPEAKER_A].fields.update(
+        metadata={"msource": "Local_Media", "trackname": "Example"}, pstate="1"
+    )
+    await coordinator.async_stop_local_media([SPEAKER_A])
+    assert coordinator.local_stop_pending(SPEAKER_A)
+    report, _ = coordinator._stopped_reports[SPEAKER_A]
+    if change == "expired":
+        coordinator._stopped_reports[SPEAKER_A] = (report, 0)
+    else:
+        coordinator.devices[SPEAKER_A].fields.pop("ipaddress")
+    coordinator.async_update_listeners()
+    assert not coordinator.local_stop_pending(SPEAKER_A)
+
+
+async def test_stop_does_not_hide_unrelated_track(hass, tmp_path, senders):
+    entry = await _setup(hass, tmp_path)
+    coordinator = entry.runtime_data
+    sender = await _start(hass, tmp_path, coordinator, [SPEAKER_A], trackname="First")
+    sender.ready()
+    coordinator.devices[SPEAKER_A].fields.update(
+        metadata={"msource": "Local_Media", "trackname": "Other"}, pstate="1"
+    )
+    await coordinator.async_stop_local_media([SPEAKER_A])
+    assert SpeakerPlayer(coordinator, SPEAKER_A).state == "playing"
+
+
 async def test_pause_freezes_resume_advances_and_native_state_remains_authoritative(
     hass, tmp_path, senders
 ):

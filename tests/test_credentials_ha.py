@@ -282,10 +282,24 @@ async def test_aborted_options_flow_discards_upload_without_changing_settings(
 
 async def test_credentials_stay_out_of_diagnostics(hass):
     entry = _entry(hass, paths=("/example/private-cert.pem", "/example/private-key.pem"))
-    entry.runtime_data = type("Runtime", (), {"devices": {}, "stereo_pairs": {}})()
+    from types import SimpleNamespace
+
+    artwork = "https://example.invalid/cover?signature=example"
+    device = SimpleNamespace(
+        fields={
+            "metadata": {"imageurl": artwork, "trackname": "Private track"},
+            "imageurl": artwork,
+            "vendor": {"artist": "Private artist"},
+            "productname": "Example product",
+        }
+    )
+    entry.runtime_data = SimpleNamespace(devices={"example": device}, stereo_pairs={})
     result = await async_get_config_entry_diagnostics(hass, entry)
     assert result["entry"]["vendor_cert"] == "**REDACTED**"
     assert result["entry"]["vendor_key"] == "**REDACTED**"
+    assert result["devices"]["example"]["productname"] == "Example product"
+    assert "Private" not in str(result) and artwork not in str(result)
+    assert device.fields["metadata"]["imageurl"] == artwork
 
 
 async def test_queued_probe_refuses_a_replaced_credential_pair(hass):

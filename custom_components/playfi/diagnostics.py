@@ -10,6 +10,13 @@ from homeassistant.core import HomeAssistant
 from . import PlayFiConfigEntry
 
 TO_REDACT = {
+    # Track fields may also appear at the top level or inside a vendor element.
+    "metadata",
+    "imageurl",
+    "trackname",
+    "artist",
+    "album",
+    "station",
     "ipaddress",
     "paired",
     "bluetoothmac",

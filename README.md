@@ -162,7 +162,8 @@ given volume (or their volume before the join) while they join.
 - **Telemetry:** "Playback" (idle / sharing / playing; raw `pstate` as attribute), and as
   diagnostics "Wi-Fi signal", "Connection" and "Firmware update running"; firmware / MCU /
   hardware versions on the device page.
-- **Diagnostics** download with every device's last announced fields (addresses redacted).
+- **Diagnostics** redact known address fields, track metadata and artwork URLs.
+  Review device IDs and group names before sharing a download.
 - English and German translations.
 
 ### Services
